@@ -3,10 +3,10 @@ import { Mail, Globe, Code2, Briefcase } from 'lucide-react'
 export default function AcercaDePage() {
   return (
     <div className="animate-fade-in flex items-center justify-center min-h-[calc(100vh-140px)] py-8 px-4 sm:px-6">
-      <div className="bg-white border rounded-2xl shadow-sm px-8 py-10 sm:px-12 sm:py-12 flex flex-col items-center justify-center max-w-2xl w-full" style={{ borderColor: 'var(--color-border-light)' }}>
+      <div className="bg-white border rounded-2xl shadow-sm px-10 py-12 sm:px-14 sm:py-14 flex flex-col items-center justify-center gap-2 max-w-2xl w-full" style={{ borderColor: 'var(--color-border-light)' }}>
         
         {/* Superior: Logo y Versión */}
-        <div className="flex flex-col items-center justify-center w-full mb-7">
+        <div className="flex flex-col items-center justify-center w-full mb-8">
           <img 
             src="/sgilcolor.png" 
             alt="SGIL Logo" 
@@ -19,10 +19,10 @@ export default function AcercaDePage() {
         </div>
 
         {/* Divider */}
-        <div className="w-full h-px my-6" style={{ backgroundColor: 'var(--color-border-light)' }} />
+        <div className="w-full h-px my-7" style={{ backgroundColor: 'var(--color-border-light)' }} />
 
         {/* Medio: Info del Autor */}
-        <div className="flex flex-col items-center justify-center w-full mt-6">
+        <div className="flex flex-col items-center justify-center w-full mt-7">
           <h2 className="text-2xl sm:text-3xl font-extrabold mb-4 tracking-tight text-center" style={{ color: 'var(--color-text-primary)' }}>
             Mauricio Alejandro Montero
           </h2>
@@ -34,7 +34,7 @@ export default function AcercaDePage() {
           </p>
 
           {/* Inferior: Botones */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full max-w-xl">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 w-full max-w-lg">
             <a 
               href="mailto:lacasadelatecnologia@protonmail.com" 
               className="flex items-center justify-center gap-3 py-4 px-5 rounded-xl border hover:bg-gray-50 transition-all duration-200 hover:shadow-sm group"
