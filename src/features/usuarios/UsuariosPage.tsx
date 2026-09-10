@@ -212,9 +212,9 @@ export default function UsuariosPage() {
       key: 'role', 
       header: 'Rol',
       render: (u) => {
-        if (u.role === 'administrador') return <span className="bg-red-50 text-red-600 px-3 py-1 rounded-full text-xs font-bold capitalize">Administrador</span>
-        if (u.role === 'encargado') return <span className="bg-blue-50 text-blue-600 px-3 py-1 rounded-full text-xs font-bold capitalize">Encargado</span>
-        return <span className="bg-green-50 text-green-600 px-3 py-1 rounded-full text-xs font-bold capitalize">Vendedor</span>
+        if (u.role === 'administrador') return <span className="inline-flex items-center bg-red-50 text-red-600 px-4 py-1.5 rounded-full text-xs font-bold capitalize">Administrador</span>
+        if (u.role === 'encargado') return <span className="inline-flex items-center bg-blue-50 text-blue-600 px-4 py-1.5 rounded-full text-xs font-bold capitalize">Encargado</span>
+        return <span className="inline-flex items-center bg-green-50 text-green-600 px-4 py-1.5 rounded-full text-xs font-bold capitalize">Vendedor</span>
       },
       sortable: true
     },
@@ -443,9 +443,9 @@ export default function UsuariosPage() {
               <div>
                 <p className="text-xs font-medium mb-1" style={{ color: 'var(--color-text-muted)' }}>Rol</p>
                 <div>
-                  {selectedUser.role === 'administrador' && <span className="bg-red-50 text-red-600 px-3 py-1 rounded-full text-xs font-bold capitalize">Administrador</span>}
-                  {selectedUser.role === 'encargado' && <span className="bg-blue-50 text-blue-600 px-3 py-1 rounded-full text-xs font-bold capitalize">Encargado</span>}
-                  {selectedUser.role === 'vendedor' && <span className="bg-green-50 text-green-600 px-3 py-1 rounded-full text-xs font-bold capitalize">Vendedor</span>}
+                  {selectedUser.role === 'administrador' && <span className="inline-flex items-center bg-red-50 text-red-600 px-4 py-1.5 rounded-full text-xs font-bold capitalize">Administrador</span>}
+                  {selectedUser.role === 'encargado' && <span className="inline-flex items-center bg-blue-50 text-blue-600 px-4 py-1.5 rounded-full text-xs font-bold capitalize">Encargado</span>}
+                  {selectedUser.role === 'vendedor' && <span className="inline-flex items-center bg-green-50 text-green-600 px-4 py-1.5 rounded-full text-xs font-bold capitalize">Vendedor</span>}
                 </div>
               </div>
               <div>
