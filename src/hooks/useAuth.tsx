@@ -29,7 +29,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let initialEventHandled = false
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
+      async (_event, session) => {
         if (session?.user) {
           const { data: rawProfile } = await supabase
             .from('profiles')
