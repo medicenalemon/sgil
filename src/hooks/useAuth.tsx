@@ -21,46 +21,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
 
-  // Check for existing session on mount
+  // Resolve session on mount & listen for auth changes.
+  // onAuthStateChange fires INITIAL_SESSION immediately, so a separate
+  // getSession() call is unnecessary and was the source of a race
+  // condition that left `loading` stuck on true.
   useEffect(() => {
-    // Check Supabase session
-    const checkSession = async () => {
-      try {
-        const { data: { session } } = await supabase.auth.getSession()
-        if (session?.user) {
-          const { data: rawProfile } = await supabase
-            .from('profiles')
-            .select('*, roles(nombre)')
-            .eq('id', session.user.id)
-            .single()
-          
-          if (rawProfile) {
-            const profile: Profile = {
-              ...rawProfile,
-              role: rawProfile.roles?.nombre || 'vendedor'
-            }
-            setUser(profile)
-          }
-        }
-      } catch (err) {
-        console.error('Error checking session:', err)
-      } finally {
-        setLoading(false)
-      }
-    }
+    let initialEventHandled = false
 
-    checkSession()
-
-    // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (_event, session) => {
+      async (event, session) => {
         if (session?.user) {
           const { data: rawProfile } = await supabase
             .from('profiles')
             .select('*, roles(nombre)')
             .eq('id', session.user.id)
             .single()
-          
+
           if (rawProfile) {
             const profile: Profile = {
               ...rawProfile,
@@ -70,6 +46,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
         } else {
           setUser(null)
+        }
+
+        // After the first event (INITIAL_SESSION) we know the auth state.
+        if (!initialEventHandled) {
+          initialEventHandled = true
+          setLoading(false)
         }
       }
     )
