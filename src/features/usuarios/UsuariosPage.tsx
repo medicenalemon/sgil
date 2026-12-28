@@ -12,12 +12,16 @@ import DataTable from '@/components/shared/DataTable'
 import CrudModal from '@/components/shared/CrudModal'
 import { useAuth } from '@/hooks/useAuth'
 import { useAuditoria } from '@/hooks/useAuditoria'
-import { supabase } from '@/lib/supabase'
-import { adminAuthApi } from '@/lib/supabase'
+import { adminAuthApi, supabase } from '@/lib/supabase'
 import type { Profile } from '@/lib/types'
 import type { Column } from '@/lib/types'
 
 type UserRow = Profile & { displayId: number }
+
+const detailCardStyle = {
+  padding: 'min(24px, 3vw)',
+  borderColor: 'var(--color-border-light)',
+}
 
 const RoleCard = ({ title, description, icon, color, bg }: { title: string, description: string, icon: React.ReactNode, color: string, bg: string }) => (
   <div className="card border shadow-sm rounded-xl bg-white flex items-center h-[100px]" style={{ padding: '24px', gap: '20px' }}>
@@ -45,6 +49,7 @@ export default function UsuariosPage() {
 
   // For changing password
   const [newPassword, setNewPassword] = useState('')
+  const [savingPassword, setSavingPassword] = useState(false)
 
   // For creating users
   const [createEmail, setCreateEmail] = useState('')
@@ -84,6 +89,11 @@ export default function UsuariosPage() {
     setViewModalOpen(true)
   }
 
+  const handleCloseView = () => {
+    setNewPassword('')
+    setViewModalOpen(false)
+  }
+
   const handleRoleChange = async () => {
     if (!selectedUser || selectedUser.role_id === selectedRole) return
     
@@ -104,19 +114,20 @@ export default function UsuariosPage() {
       logAuditoria('usuarios', 'Cambio de rol', { userId: selectedUser.id, newRole: selectedRole })
       toast.success('Rol actualizado correctamente')
       loadData()
-      setViewModalOpen(false)
+      handleCloseView()
     } catch (err: any) {
       toast.error(err.message || 'Error al actualizar el rol')
     }
   }
 
   const handleChangePassword = async () => {
-    if (!selectedUser || !newPassword) return
+    if (!selectedUser || savingPassword) return
     if (newPassword.length < 6) {
       toast.error('La contraseña debe tener al menos 6 caracteres')
       return
     }
 
+    setSavingPassword(true)
     try {
       await adminAuthApi.updateUserById(selectedUser.id, {
         password: newPassword
@@ -125,8 +136,10 @@ export default function UsuariosPage() {
       logAuditoria('usuarios', 'Cambio de contraseña', { userId: selectedUser.id })
       toast.success('Contraseña actualizada correctamente')
       setNewPassword('')
-    } catch (err: any) {
-      toast.error(err.message || 'Error al cambiar la contraseña')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Error al cambiar la contraseña')
+    } finally {
+      setSavingPassword(false)
     }
   }
 
@@ -152,7 +165,6 @@ export default function UsuariosPage() {
       await adminAuthApi.createUser({
         email: createEmail,
         password: createPassword,
-        email_confirm: true,
         user_metadata: {
           username: createUsername,
           role_id: createRole
@@ -417,17 +429,17 @@ export default function UsuariosPage() {
         open={viewModalOpen}
         title="Detalle del Usuario"
         subtitle="Información completa del registro."
-        maxWidth={550}
-        onClose={() => setViewModalOpen(false)}
+        maxWidth={840}
+        onClose={handleCloseView}
         footer={
           <div className="flex justify-end w-full">
-            <button className="btn btn-outline" onClick={() => setViewModalOpen(false)}>Cerrar</button>
+            <button className="btn btn-outline" onClick={handleCloseView}>Cerrar</button>
           </div>
         }
       >
         {selectedUser && (
           <div className="flex flex-col gap-4">
-            <div className="grid grid-cols-2 rounded-xl border bg-white" style={{ gap: '24px', padding: '24px', borderColor: 'var(--color-border-light)' }}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 wrap-anywhere rounded-xl border bg-white" style={detailCardStyle}>
               <div>
                 <p className="text-xs font-medium mb-1" style={{ color: 'var(--color-text-muted)' }}>ID</p>
                 <p className="text-[15px] font-bold" style={{ color: 'var(--color-text-primary)' }}>{selectedUser.displayId}</p>
@@ -462,15 +474,15 @@ export default function UsuariosPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="border rounded-xl" style={{ padding: '24px', backgroundColor: '#fafafa', borderColor: 'var(--color-border-light)' }}>
+            <div className="grid grid-cols-1 min-[820px]:grid-cols-2 gap-4">
+              <div className="border rounded-xl bg-[#fafafa]" style={detailCardStyle}>
                 <p className="text-[15px] font-medium" style={{ color: 'var(--color-text-secondary)' }}>Cambiar Rol</p>
                 <p className="text-sm" style={{ color: 'var(--color-text-muted)', marginTop: '8px' }}>
                   Podés ascender o limitar el acceso de este usuario.
                 </p>
-                <div className="flex items-center gap-3" style={{ marginTop: '20px' }}>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center" style={{ marginTop: '20px' }}>
                   <select 
-                    className="select flex-1 bg-white" 
+                    className="select min-w-0 sm:flex-1 bg-white"
                     value={selectedRole}
                     onChange={(e) => setSelectedRole(Number(e.target.value))}
                     disabled={selectedUser.username === 'admin' || selectedUser.protected}
@@ -492,20 +504,24 @@ export default function UsuariosPage() {
                 )}
               </div>
 
-              <div className="border rounded-xl" style={{ padding: '24px', backgroundColor: '#fafafa', borderColor: 'var(--color-border-light)' }}>
+              <div className="border rounded-xl bg-[#fafafa]" style={detailCardStyle}>
                 <p className="text-[15px] font-medium" style={{ color: 'var(--color-text-secondary)' }}>Cambiar Contraseña</p>
                 <p className="text-sm" style={{ color: 'var(--color-text-muted)', marginTop: '8px' }}>
                   Establecer una nueva contraseña para este usuario.
                 </p>
-                <div className="flex items-center gap-3" style={{ marginTop: '20px' }}>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center" style={{ marginTop: '20px' }}>
                   <input 
-                    type="password" 
-                    className="input flex-1 bg-white" 
+                    type="password"
+                    autoComplete="new-password"
+                    disabled={savingPassword}
+                    className="input min-w-0 sm:flex-1 bg-white"
                     placeholder="Nueva contraseña" 
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                   />
-                  <button className="btn btn-primary bg-red-600 border-red-600" onClick={handleChangePassword}>Cambiar</button>
+                  <button className="btn btn-primary" disabled={savingPassword || !newPassword} onClick={handleChangePassword}>
+                    {savingPassword ? 'Cambiando…' : 'Cambiar'}
+                  </button>
                 </div>
               </div>
             </div>

@@ -14,46 +14,36 @@ export const supabase = createClient(
   supabaseAnonKey || 'placeholder-key'
 )
 
-/**
- * Admin Auth API — routes through the Vite dev‑server proxy
- * so the service_role key never reaches the browser.
- */
-export const adminAuthApi = {
-  createUser: async (userData: { email: string, password?: string, email_confirm?: boolean, user_metadata?: any }) => {
-    const res = await fetch('/api/admin-auth/users', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(userData)
+async function requestAdmin(method: 'POST' | 'PUT' | 'DELETE', uid?: string, body?: object) {
+  const { data: { session }, error } = await supabase.auth.getSession()
+  if (error || !session) throw new Error('Volvé a iniciar sesión para gestionar usuarios.')
+
+  const query = uid ? `?id=${encodeURIComponent(uid)}` : ''
+  let response: Response
+  try {
+    response = await fetch(`/api/admin-auth/users${query}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${session.access_token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
     })
-    if (!res.ok) {
-      const err = await res.json()
-      throw new Error(err.message || err.msg || 'Error al crear usuario')
-    }
-    return res.json()
-  },
-  updateUserById: async (uid: string, data: { password?: string }) => {
-    const res = await fetch(`/api/admin-auth/users/${uid}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    })
-    if (!res.ok) {
-      const err = await res.json()
-      throw new Error(err.message || err.msg || 'Error al actualizar usuario')
-    }
-    return res.json()
-  },
-  deleteUserById: async (uid: string) => {
-    const res = await fetch(`/api/admin-auth/users/${uid}`, {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' }
-    })
-    if (!res.ok) {
-      const err = await res.json()
-      throw new Error(err.message || err.msg || 'Error al eliminar usuario')
-    }
-    return res.json()
+  } catch {
+    throw new Error('No se pudo conectar con el servicio de usuarios.')
   }
+
+  const result = await response.json().catch(() => null)
+  if (!response.ok || result?.ok !== true) {
+    throw new Error(result?.message || 'El servicio de usuarios no confirmó la operación. Revisá la configuración del servidor.')
+  }
+}
+
+export const adminAuthApi = {
+  createUser: (data: { email: string, password: string, user_metadata: { username: string, role_id: number } }) =>
+    requestAdmin('POST', undefined, data),
+  updateUserById: (uid: string, data: { password: string }) => requestAdmin('PUT', uid, data),
+  deleteUserById: (uid: string) => requestAdmin('DELETE', uid),
 }
 
 /** Whether Supabase is properly configured */
