@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import {
   Eye,
-  Download,
   ArrowUpCircle,
   ArrowDownCircle,
   Wallet,
@@ -17,7 +16,9 @@ import CrudModal from '@/components/shared/CrudModal'
 import { useAuth } from '@/hooks/useAuth'
 import { useAuditoria } from '@/hooks/useAuditoria'
 import { supabase } from '@/lib/supabase'
-import { generatePdf, formatCurrency, formatDateTime } from '@/lib/pdf/pdfGenerator'
+import ReceiptActions from '@/components/shared/ReceiptActions'
+import { useReceipt, type ReceiptAction } from '@/hooks/useReceipt'
+import { formatCurrency, formatDateTime } from '@/lib/pdf/pdfGenerator'
 import type { Column, CajaSesion, CajaMovimiento } from '@/lib/types'
 
 // Unified movement type that combines caja_movimientos + ventas
@@ -32,6 +33,7 @@ interface MovimientoUnificado {
 export default function CajaPage() {
   const { user } = useAuth()
   const { logAuditoria } = useAuditoria()
+  const { outputReceipt, printView } = useReceipt()
 
 
   // Data state
@@ -230,7 +232,7 @@ export default function CajaPage() {
       toast.success('Caja cerrada con éxito', {
         action: {
           label: 'Descargar Comprobante',
-          onClick: () => downloadPDFCierre(updatedSession)
+          onClick: () => comprobanteCierre(updatedSession, 'download')
         }
       })
       
@@ -238,6 +240,7 @@ export default function CajaPage() {
       setMontoDeclarado('')
       setObservacionesCaja('')
       loadData()
+      comprobanteCierre(updatedSession, 'print')
     } catch (error: any) {
       console.error('Error closing session:', error)
       toast.error(error.message || 'Error al cerrar la caja')
@@ -291,8 +294,8 @@ export default function CajaPage() {
     setViewSessionModalOpen(true)
   }
 
-  const downloadPDFCierre = (s: CajaSesion) => {
-    generatePdf({
+  const comprobanteCierre = (s: CajaSesion, action: ReceiptAction) => {
+    outputReceipt(action, {
       title: `Cierre de Caja - Sesión #${s.id}`,
       infoLeft: [
         { label: 'Apertura:', value: formatDateTime(s.fecha_apertura) },
@@ -378,6 +381,7 @@ export default function CajaPage() {
 
   return (
     <div className="animate-fade-in pb-12">
+      {printView}
       <div className="flex items-center justify-between" style={{ marginBottom: '40px' }}>
         <div>
           <h1 className="text-2xl font-extrabold text-[#1e1e1e] tracking-tight">
@@ -526,9 +530,7 @@ export default function CajaPage() {
                 <Eye size={15} />
               </button>
               {s.estado === 'cerrada' && (
-                <button className="btn btn-icon btn-outline btn-sm border-gray-200 text-gray-600 hover:bg-gray-50" onClick={() => downloadPDFCierre(s)} title="Descargar Cierre">
-                  <Download size={15} />
-                </button>
+                <ReceiptActions label="cierre" onAction={action => comprobanteCierre(s, action)} />
               )}
             </>
           )}

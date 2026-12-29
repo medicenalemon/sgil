@@ -8,7 +8,6 @@ import {
   X,
   AlertCircle,
   ArrowLeft,
-  CheckCircle,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useNavigate } from 'react-router-dom'
@@ -20,7 +19,9 @@ import { useAuth } from '@/hooks/useAuth'
 import { useAuditoria } from '@/hooks/useAuditoria'
 import { canPerform } from '@/lib/permissions'
 import { supabase } from '@/lib/supabase'
-import { generatePdf, formatCurrency, formatDate, formatDateTime } from '@/lib/pdf/pdfGenerator'
+import ReceiptActions from '@/components/shared/ReceiptActions'
+import { useReceipt, type ReceiptAction } from '@/hooks/useReceipt'
+import { formatCurrency, formatDate, formatDateTime } from '@/lib/pdf/pdfGenerator'
 import type { Venta, VentaItem, Producto, MetodoPago } from '@/lib/types'
 import type { Column } from '@/lib/types'
 
@@ -42,6 +43,7 @@ interface CartItem {
 export default function VentasPage() {
   const { user } = useAuth()
   const { logAuditoria } = useAuditoria()
+  const { outputReceipt, printView } = useReceipt()
   const navigate = useNavigate()
   const role = user?.role ?? 'vendedor'
   const canCreate = canPerform(role, 'ventas', 'create')
@@ -52,8 +54,6 @@ export default function VentasPage() {
   const [viewModalOpen, setViewModalOpen] = useState(false)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   
-  // Download success modal
-  const [successVenta, setSuccessVenta] = useState<{ venta: Venta; items: VentaItem[] } | null>(null)
   const [selectedVenta, setSelectedVenta] = useState<Venta | null>(null)
   const [selectedItems, setSelectedItems] = useState<VentaItem[]>([])
 
@@ -230,10 +230,6 @@ export default function VentasPage() {
       })
 
       toast.success('Venta registrada exitosamente')
-      setSuccessVenta({ 
-        venta: { ...ventaData, cliente_nombre: clienteNombre }, 
-        items: itemsWithProducts 
-      })
 
       // Reset
       setCreateModalOpen(false)
@@ -241,6 +237,7 @@ export default function VentasPage() {
       setClienteId('')
       setMetodoPago('Efectivo')
       loadData()
+      comprobanteDeVenta(ventaData, 'print', itemsWithProducts)
     } catch (error: any) {
       console.error('Error saving venta:', error)
       toast.error(error.message || 'Error al registrar la venta')
@@ -297,24 +294,28 @@ export default function VentasPage() {
 
   // ---- PDF ----
 
-  const downloadComprobante = async (venta: Venta, items?: VentaItem[]) => {
+  const comprobanteDeVenta = async (venta: Venta, action: ReceiptAction, items?: VentaItem[]) => {
     let ventaItems = items
     
     if (!ventaItems) {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('venta_items')
         .select('*, producto:productos(*)')
         .eq('venta_id', venta.id)
-      ventaItems = data || []
+      if (error || !data?.length) {
+        toast.error('No se pudo cargar el detalle de la venta para el comprobante.')
+        return
+      }
+      ventaItems = data
     }
 
     const cli = venta.cliente_id
       ? clientes.find((c) => c.id === venta.cliente_id)
       : null
 
-    const clienteNombre = (venta as any).cliente_nombre || cli?.nombre || 'Sin cliente'
+    const clienteNombre = venta.cliente?.nombre || cli?.nombre || 'Sin cliente'
 
-    generatePdf({
+    outputReceipt(action, {
       title: `Comprobante de Venta #${venta.id}`,
       infoLeft: [
         { label: 'ID Venta:', value: `#${venta.id}` },
@@ -330,7 +331,7 @@ export default function VentasPage() {
         { header: 'P. Unit.', dataKey: 'precio_unitario' },
         { header: 'Subtotal', dataKey: 'subtotal' },
       ],
-      rows: ventaItems.map((i: any) => ({
+      rows: ventaItems.map((i) => ({
         producto: i.producto?.nombre ?? 'Producto Eliminado',
         cantidad: i.cantidad,
         precio_unitario: formatCurrency(i.precio_unitario),
@@ -408,6 +409,7 @@ export default function VentasPage() {
 
   return (
     <div className="animate-fade-in">
+      {printView}
       {/* Header */}
       <div className="flex items-center justify-between" style={{ marginBottom: '36px' }}>
         <div>
@@ -473,13 +475,7 @@ export default function VentasPage() {
             >
               <Eye size={15} />
             </button>
-            <button
-              className="btn btn-icon btn-outline btn-sm"
-              onClick={(e) => { e.stopPropagation(); downloadComprobante(venta) }}
-              title="Descargar comprobante"
-            >
-              <Download size={15} />
-            </button>
+            <ReceiptActions label="comprobante" onAction={action => comprobanteDeVenta(venta, action)} />
             {canDelete && (
               <button
                 className="btn btn-icon btn-outline btn-sm"
@@ -692,7 +688,7 @@ export default function VentasPage() {
           <div className="flex items-center justify-end gap-3">
             <button
               className="btn btn-outline"
-              onClick={() => selectedVenta && downloadComprobante(selectedVenta, selectedItems)}
+              onClick={() => selectedVenta && comprobanteDeVenta(selectedVenta, 'download', selectedItems)}
             >
               <Download size={16} />
               Descargar Comprobante
@@ -819,31 +815,6 @@ export default function VentasPage() {
           setDeleteDialogOpen(false)
           setSelectedVenta(null)
         }}
-      />
-
-      {/* ============================================
-          SUCCESS MODAL
-          ============================================ */}
-      <ConfirmDialog
-        open={successVenta !== null}
-        title="Venta Exitosa"
-        message="¿Deseas descargar el comprobante de la venta?"
-        icon={<CheckCircle size={24} />}
-        confirmLabel={
-          <>
-            <Download size={18} />
-            Descargar Comprobante
-          </>
-        }
-        cancelLabel="Cerrar"
-        variant="primary"
-        onConfirm={() => {
-          if (successVenta) {
-            downloadComprobante(successVenta.venta, successVenta.items)
-            setSuccessVenta(null)
-          }
-        }}
-        onCancel={() => setSuccessVenta(null)}
       />
     </div>
   )

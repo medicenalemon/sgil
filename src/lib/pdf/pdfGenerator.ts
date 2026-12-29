@@ -20,7 +20,7 @@ interface PdfInfoRow {
   value: string
 }
 
-interface PdfConfig {
+export interface PdfConfig {
   title: string
   subtitle?: string
   infoLeft: PdfInfoRow[]
@@ -34,7 +34,7 @@ interface PdfConfig {
   fileName: string
 }
 
-export function generatePdf(config: PdfConfig) {
+export function downloadPdf(config: PdfConfig) {
   const doc = new jsPDF()
   const pageWidth = doc.internal.pageSize.getWidth()
 
@@ -153,9 +153,7 @@ export function generatePdf(config: PdfConfig) {
     { align: 'right' }
   )
 
-  // ---- Save & Open ----
   doc.save(config.fileName)
-  window.open(doc.output('bloburl'), '_blank')
 }
 
 /** Format currency ARS */

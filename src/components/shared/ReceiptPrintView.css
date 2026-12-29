@@ -1,0 +1,95 @@
+.receipt-print {
+  display: none;
+}
+
+@media print {
+  body:has(> .receipt-print) {
+    background: white;
+  }
+
+  body:has(> .receipt-print) > :not(.receipt-print) {
+    display: none !important;
+  }
+
+  .receipt-print {
+    display: block;
+    color: #18181b;
+    font: 10pt/1.45 Arial, sans-serif;
+    overflow-wrap: anywhere;
+  }
+
+  .receipt-print header {
+    border-bottom: 2pt solid #7c3aed;
+    padding-bottom: 3mm;
+  }
+
+  .receipt-print h1 {
+    font-size: 16pt;
+    font-weight: bold;
+  }
+
+  .receipt-print .receipt-info {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5mm;
+    margin: 5mm 0;
+  }
+
+  .receipt-print dl > div {
+    display: flex;
+    gap: 2mm;
+  }
+
+  .receipt-print dt,
+  .receipt-print th {
+    font-weight: bold;
+  }
+
+  .receipt-print table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .receipt-print tr,
+  .receipt-print .receipt-summary {
+    break-inside: avoid;
+  }
+
+  .receipt-print th,
+  .receipt-print td {
+    padding: 2mm;
+    text-align: right;
+    border-bottom: 1px solid #ccc;
+    overflow-wrap: normal;
+    white-space: nowrap;
+  }
+
+  .receipt-print th:first-child,
+  .receipt-print td:first-child {
+    text-align: left;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .receipt-print tbody tr:last-child {
+    break-after: avoid;
+  }
+
+  .receipt-print .receipt-summary {
+    border-top: 1pt solid #18181b;
+    padding-top: 3mm;
+    text-align: right;
+    font-size: 12pt;
+  }
+
+  .receipt-print footer {
+    break-before: avoid;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2mm;
+    margin-top: 8mm;
+    font-size: 8pt;
+    color: #52525b;
+  }
+}

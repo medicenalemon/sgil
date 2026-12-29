@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback } from 'react'
 import {
   Plus,
   Eye,
-  Download,
   AlertCircle,
   ArrowLeft,
   Package,
@@ -17,7 +16,9 @@ import CrudModal from '@/components/shared/CrudModal'
 import { useAuth } from '@/hooks/useAuth'
 import { useAuditoria } from '@/hooks/useAuditoria'
 import { supabase } from '@/lib/supabase'
-import { generatePdf, formatCurrency, formatDate, formatDateTime } from '@/lib/pdf/pdfGenerator'
+import ReceiptActions from '@/components/shared/ReceiptActions'
+import { useReceipt, type ReceiptAction } from '@/hooks/useReceipt'
+import { formatCurrency, formatDate, formatDateTime } from '@/lib/pdf/pdfGenerator'
 import type { Column, DevolucionCompra, MotivoDevolucionCompra } from '@/lib/types'
 
 const MOTIVOS_COMPRA: MotivoDevolucionCompra[] = [
@@ -33,6 +34,7 @@ export default function DevolucionesComprasPage() {
   const navigate = useNavigate()
   const { user } = useAuth()
   const { logAuditoria } = useAuditoria()
+  const { outputReceipt, printView } = useReceipt()
 
   // Data state
   const [devCompras, setDevCompras] = useState<(DevolucionCompra & { compra_id_display: string, producto_nombre: string })[]>([])
@@ -162,6 +164,7 @@ export default function DevolucionesComprasPage() {
       setCreateModalOpen(false)
       resetForm()
       loadData()
+      comprobanteDevolucion({ ...newDev, producto: item.producto }, 'print')
     } catch (error: any) {
       console.error('Error saving devolucion:', error)
       toast.error(error.message || 'Error al registrar la devolución')
@@ -182,9 +185,8 @@ export default function DevolucionesComprasPage() {
     setViewModalOpen(true)
   }
 
-  const downloadPDFCompra = (dev: DevolucionCompra) => {
-    const pNombre = (dev as any).producto?.nombre ?? (dev as any).producto_nombre ?? 'Desconocido'
-    generatePdf({
+  const comprobanteDevolucion = (dev: DevolucionCompra, action: ReceiptAction) => {
+    outputReceipt(action, {
       title: `Remito de Devolución a Proveedor #${dev.id}`,
       infoLeft: [
         { label: 'ID Devolución:', value: `#${dev.id}` },
@@ -202,7 +204,7 @@ export default function DevolucionesComprasPage() {
       ],
       rows: [
         {
-          producto: pNombre,
+          producto: dev.producto?.nombre ?? 'Desconocido',
           cantidad: dev.cantidad,
           unitario: formatCurrency(dev.valor / dev.cantidad),
           total: formatCurrency(dev.valor),
@@ -228,6 +230,7 @@ export default function DevolucionesComprasPage() {
 
   return (
     <div className="animate-fade-in">
+      {printView}
       <div className="flex items-center justify-between" style={{ marginBottom: '36px' }}>
         <div>
           <h1 className="text-2xl font-bold" style={{ color: 'var(--color-text-primary)' }}>
@@ -283,9 +286,7 @@ export default function DevolucionesComprasPage() {
             <button className="btn btn-icon btn-outline btn-sm" onClick={() => openViewCompra(dev)} title="Ver detalle">
               <Eye size={15} />
             </button>
-            <button className="btn btn-icon btn-outline btn-sm" onClick={() => downloadPDFCompra(dev)} title="Descargar Remito">
-              <Download size={15} />
-            </button>
+            <ReceiptActions label="remito" onAction={action => comprobanteDevolucion(dev, action)} />
           </>
         )}
       />

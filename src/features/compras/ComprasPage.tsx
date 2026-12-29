@@ -9,17 +9,17 @@ import {
   TrendingUp,
   AlertCircle,
   AlertTriangle,
-  CheckCircle,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import StatCard from '@/components/shared/StatCard'
 import DataTable from '@/components/shared/DataTable'
 import CrudModal from '@/components/shared/CrudModal'
-import ConfirmDialog from '@/components/shared/ConfirmDialog'
 import { useAuth } from '@/hooks/useAuth'
 import { useAuditoria } from '@/hooks/useAuditoria'
 import { supabase } from '@/lib/supabase'
-import { generatePdf, formatCurrency, formatDate, formatDateTime } from '@/lib/pdf/pdfGenerator'
+import ReceiptActions from '@/components/shared/ReceiptActions'
+import { useReceipt, type ReceiptAction } from '@/hooks/useReceipt'
+import { formatCurrency, formatDate, formatDateTime } from '@/lib/pdf/pdfGenerator'
 import type { Compra, CompraItem, Producto } from '@/lib/types'
 import type { Column } from '@/lib/types'
 
@@ -34,15 +34,13 @@ interface CartItem {
 export default function ComprasPage() {
   const { user } = useAuth()
   const { logAuditoria } = useAuditoria()
+  const { outputReceipt, printView } = useReceipt()
 
   const [compras, setCompras] = useState<(Compra & { proveedor_nombre?: string })[]>([])
   const [createModalOpen, setCreateModalOpen] = useState(false)
   const [viewModalOpen, setViewModalOpen] = useState(false)
   const [selectedCompra, setSelectedCompra] = useState<Compra | null>(null)
   const [selectedItems, setSelectedItems] = useState<CompraItem[]>([])
-
-  // Download success modal
-  const [successCompra, setSuccessCompra] = useState<{ compra: Compra; items: CompraItem[] } | null>(null)
 
   // Create form state
   const [proveedorId, setProveedorId] = useState<string>('')
@@ -247,19 +245,17 @@ export default function ComprasPage() {
       })
 
       toast.success('Compra registrada exitosamente')
-      setSuccessCompra({ compra: compraData, items: itemsWithProducts })
 
       setCreateModalOpen(false)
       setCart([])
       setProveedorId('')
       loadData()
+      remitoDeCompra(compraData, 'print', itemsWithProducts)
     } catch (error: any) {
       console.error('Error saving compra:', error)
       toast.error(error.message || 'Error al registrar la compra')
     }
   }
-
-  // ---- View detail ----
 
   // ---- View detail ----
 
@@ -282,30 +278,34 @@ export default function ComprasPage() {
 
   // ---- PDF ----
 
-  const downloadRemito = async (compra: Compra, items?: CompraItem[]) => {
+  const remitoDeCompra = async (compra: Compra, action: ReceiptAction, items?: CompraItem[]) => {
     let compraItems = items
     
     if (!compraItems) {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('compra_items')
         .select('*, producto:productos(*)')
         .eq('compra_id', compra.id)
-      compraItems = data || []
+      if (error || !data?.length) {
+        toast.error('No se pudo cargar el detalle de la compra para el remito.')
+        return
+      }
+      compraItems = data
     }
 
     const prov = compra.proveedor_id
       ? proveedores.find((p) => p.id === compra.proveedor_id)
       : null
 
-    generatePdf({
+    outputReceipt(action, {
       title: `Remito de Compra #${compra.id}`,
       infoLeft: [
         { label: 'ID Compra:', value: `#${compra.id}` },
         { label: 'Fecha:', value: formatDateTime(compra.fecha) },
       ],
       infoRight: [
-        { label: 'Proveedor:', value: (compra as any).proveedor?.razon_social ?? prov?.razon_social ?? '—' },
-        { label: 'CUIT:', value: (compra as any).proveedor?.cuit ?? prov?.cuit ?? '—' },
+        { label: 'Proveedor:', value: compra.proveedor?.razon_social ?? prov?.razon_social ?? '—' },
+        { label: 'CUIT:', value: compra.proveedor?.cuit ?? prov?.cuit ?? '—' },
       ],
       columns: [
         { header: 'Producto', dataKey: 'producto' },
@@ -313,7 +313,7 @@ export default function ComprasPage() {
         { header: 'Precio Unit.', dataKey: 'precio_unitario' },
         { header: 'Subtotal', dataKey: 'subtotal' },
       ],
-      rows: compraItems.map((i: any) => ({
+      rows: compraItems.map((i) => ({
         producto: i.producto?.nombre ?? 'Producto Eliminado',
         cantidad: i.cantidad,
         precio_unitario: formatCurrency(i.precio_unitario),
@@ -355,6 +355,7 @@ export default function ComprasPage() {
 
   return (
     <div className="animate-fade-in">
+      {printView}
       {/* Header */}
       <div className="flex items-center justify-between" style={{ marginBottom: '36px' }}>
         <div>
@@ -409,13 +410,7 @@ export default function ComprasPage() {
             >
               <Eye size={15} />
             </button>
-            <button
-              className="btn btn-icon btn-outline btn-sm"
-              onClick={(e) => { e.stopPropagation(); downloadRemito(compra) }}
-              title="Descargar remito"
-            >
-              <Download size={15} />
-            </button>
+            <ReceiptActions label="remito" onAction={action => remitoDeCompra(compra, action)} />
           </>
         )}
       />
@@ -670,7 +665,7 @@ export default function ComprasPage() {
           <div className="flex items-center justify-end gap-3">
             <button
               className="btn btn-outline"
-              onClick={() => selectedCompra && downloadRemito(selectedCompra, selectedItems)}
+              onClick={() => selectedCompra && remitoDeCompra(selectedCompra, 'download', selectedItems)}
             >
               <Download size={16} />
               Descargar Remito
@@ -778,31 +773,6 @@ export default function ComprasPage() {
           </div>
         )}
       </CrudModal>
-
-      {/* ============================================
-          SUCCESS MODAL
-          ============================================ */}
-      <ConfirmDialog
-        open={successCompra !== null}
-        title="Compra Exitosa"
-        message="¿Deseas descargar el remito de la compra?"
-        icon={<CheckCircle size={24} />}
-        confirmLabel={
-          <>
-            <Download size={18} />
-            Descargar Remito
-          </>
-        }
-        cancelLabel="Cerrar"
-        variant="primary"
-        onConfirm={() => {
-          if (successCompra) {
-            downloadRemito(successCompra.compra, successCompra.items)
-            setSuccessCompra(null)
-          }
-        }}
-        onCancel={() => setSuccessCompra(null)}
-      />
     </div>
   )
 }
